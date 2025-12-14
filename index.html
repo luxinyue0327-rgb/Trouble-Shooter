@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>Birthday Shooter</title>
+<style>
+    html, body {
+        margin: 0; padding: 0;
+        overflow: hidden;
+        background: #ffffff; /* 补白颜色 */
+        font-family: sans-serif;
+    }
+
+    #gameCanvas {
+        position: absolute;
+        top: 0; left: 0;
+    }
+
+    .hero {
+        position: absolute;
+        width: 90px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        transition: transform 0.05s;
+    }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<img id="hero" class="hero" src="hero.png">
+
+<script>
+/* CONFIG */
+const EMOJIS = ["💩","👃","🎵","👴","🎤","🏋️"];
+const BG_IMAGE = "my_background.jpg";
+
+/* CANVAS */
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resize();
+window.onresize = resize;
+
+/* LOAD BACKGROUND */
+const bg = new Image();
+bg.src = BG_IMAGE;
+
+/* HERO FOLLOW MOUSE */
+const hero = document.getElementById("hero");
+let mouseX = window.innerWidth/2, mouseY = window.innerHeight/2;
+window.addEventListener("mousemove", e => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    hero.style.left = mouseX + "px";
+    hero.style.top  = mouseY + "px";
+});
+
+/* SHOOT */
+let bullets = [];
+window.addEventListener("click", () => {
+    bullets.push({
+        x: mouseX,
+        y: mouseY - 30,
+        radius: 5,
+        speed: 9
+    });
+});
+
+/* ENEMIES */
+let enemies = [];
+function spawnEnemy() {
+    enemies.push({
+        x: Math.random()*canvas.width,
+        y: -50,
+        speed: 0.8 + Math.random()*0.6,
+        emoji: EMOJIS[Math.floor(Math.random()*EMOJIS.length)],
+        size: 40 + Math.random()*20
+    });
+}
+setInterval(spawnEnemy, 800);
+
+/* DRAW BACKGROUND WITH LETTERBOX */
+function drawBackground() {
+    const sw = canvas.width;
+    const sh = canvas.height;
+    const iw = bg.width;
+    const ih = bg.height;
+
+    if (iw === 0 || ih === 0) return;
+
+    // 保持比例
+    const scale = Math.min(sw / iw, sh / ih);
+    const newW = iw * scale;
+    const newH = ih * scale;
+
+    // 居中绘制
+    const x = (sw - newW) / 2;
+    const y = (sh - newH) / 2;
+
+    // 空白处自动用纯色填满（已经由 body 背景色处理）
+    ctx.drawImage(bg, x, y, newW, newH);
+}
+
+/* MAIN LOOP */
+function animate() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    drawBackground();
+
+    enemies.forEach(e=>{
+        e.y += e.speed;
+        ctx.font = e.size + "px serif";
+        ctx.fillText(e.emoji, e.x, e.y);
+    });
+
+    bullets.forEach(b=>{
+        b.y -= b.speed;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI*2);
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.fill();
+    });
+
+    /* Collision */
+    enemies = enemies.filter(e=>{
+        for (let b of bullets) {
+            if (Math.hypot(e.x - b.x, e.y - b.y) < 35) {
+                b.y = -999;
+                return false;
+            }
+        }
+        return true;
+    });
+
+    bullets = bullets.filter(b=> b.y > -20);
+    enemies = enemies.filter(e=> e.y < canvas.height+50);
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>
